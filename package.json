@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.ts",
+   "type": "module",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -11,7 +12,8 @@
     "url": "https://github.com/scottboyd-ai/advent-of-code-2026.git"
   },
   "private": true,
-  "dependencies": {
+  "devDependencies": {
+    "typescript": "^7.0.2",
     "@types/node": "^26.6.11"
   }
 }

@@ -422,7 +422,7 @@ console.log(`Passed: ${!failed}`)
 
 if (!failed) {
     testCount = 0
-    const realData = fs.readFileSync('./input.txt', 'utf8').split('\n')
-    main(realData)
+    const realData = fs.readFileSync('./input.txt', 'utf8').split('\n').join('')
+    main([realData])
     console.log(testCount)
 }

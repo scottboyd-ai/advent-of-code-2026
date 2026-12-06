@@ -330,7 +330,7 @@ const main = (data: string[]) => {
     for (const line of data) {
         console.log('here')
         console.log(testCount)
-        const colors = {}
+        const colors: {[key: string]: boolean} = {}
         const split = line.split('');
         for (const color of split) {
             if (!colors[color]) {

@@ -9,6 +9,10 @@ const readFile = (fileName: string) => {
     lines = data.split('\n')
 }
 
+type Coordinates = { x: number, y: number }
+type NodeDetails = { coords: Coordinates, children: string[] }
+type ConnectionSet = { [key: string]: NodeDetails }
+
 const main = () => {
     // Well, if the solution is a square, then the following properties are true
     // Corner nodes will only have two connections
@@ -31,63 +35,62 @@ const main = () => {
     // Try it and see how it does?
     // Try to come up with a better solution in the meantime?
 
-    const connections: { [key: string]: string[] } = {}
+    const connections: ConnectionSet = {}
 
     for (const line of lines) {
         const split = line.split('-')
         const node = split[0]
         const cons = split[1].split(',')
         if (!connections[node]) {
-            connections[node] = cons
-        }
-        else {
+            connections[node] = {coords: {x: -1, y: -1}, children: cons}
+        } else {
             for (const con of cons) {
-                if (!connections[node].includes(con)) {
-                    connections[node].push(con)
+                if (!connections[node].children.includes(con)) {
+                    connections[node].children.push(con)
                 }
             }
         }
         for (const con of cons) {
             if (!connections[con]) {
-                connections[con] = []
+                connections[con] = {coords: {x: -1, y: -1}, children: []}
             }
-            if (!connections[con].includes(node)) {
-                connections[con].push(node);
+            if (!connections[con].children.includes(node)) {
+                connections[con].children.push(node);
             }
         }
     }
 
-    let cornerValue = ""
-    let lengthCount = 2
-    const wallVals = []
-    let foundAnotherCorner = false
-    for (const [nodeValue, nodeConnections] of Object.entries(connections)) {
-        if (foundAnotherCorner) {
-            break
-        }
-        if (cornerValue === "" && nodeConnections.length === 2) {
-            // It's a corner
-            cornerValue = nodeValue;
-            let searchVal = nodeConnections[0];
-            wallVals.push(searchVal);
-            while (!foundAnotherCorner) {
-                for (const child of connections[searchVal]) {
-                    if (child !== cornerValue && !wallVals.includes(child) && connections[child].length === 3) {
-                        // Moving along the wall
-                        wallVals.push(child);
-                        lengthCount++;
-                        searchVal = child;
-                        break;
-                    } else if (child !== cornerValue && connections[child].length === 2) {
-                        // Found the other corner
-                        lengthCount++
-                        foundAnotherCorner = true;
-                        break;
-                    }
-                }
-            }
-        }
-    }
+    // let cornerValue = ""
+    // let lengthCount = 2
+    // const wallVals = []
+    // let foundAnotherCorner = false
+    // for (const [nodeValue, nodeConnections] of Object.entries(connections)) {
+    //     if (foundAnotherCorner) {
+    //         break
+    //     }
+    //     if (cornerValue === "" && nodeConnections.length === 2) {
+    //         // It's a corner
+    //         cornerValue = nodeValue;
+    //         let searchVal = nodeConnections[0];
+    //         wallVals.push(searchVal);
+    //         while (!foundAnotherCorner) {
+    //             for (const child of connections[searchVal]) {
+    //                 if (child !== cornerValue && !wallVals.includes(child) && connections[child].length === 3) {
+    //                     // Moving along the wall
+    //                     wallVals.push(child);
+    //                     lengthCount++;
+    //                     searchVal = child;
+    //                     break;
+    //                 } else if (child !== cornerValue && connections[child].length === 2) {
+    //                     // Found the other corner
+    //                     lengthCount++
+    //                     foundAnotherCorner = true;
+    //                     break;
+    //                 }
+    //             }
+    //         }
+    //     }
+    // }
 
 
     // From this node, we need to start searching
@@ -205,81 +208,375 @@ const main = () => {
     // 40: 31, 39, 49, 41 (41 shared)
     // 41 is distance 5 (distanceToWall + 1) and the answer
 
-    const distanceToWall = Math.floor(lengthCount/2)
+    // Oof, part 2
+    // Ok, so we have 3 points of reference to help ground the location of the square
+    // As the example shows, though, this is not a 0-based coordinate system
+    // The corner could be ID 1 at 47,30, for all we know (It's not, there's a 29, but point remains)
+    // I have to start at one of these locations, since I need somewhere to get my bearings.
+    // I'll also want to assign each of them a coordinate as I can
+    // With the three points, it may be worth it to go from one to another and see if I can figure out orientation
+    // So if we start with 1(47,30)-->2(29,59), I need to go "left" 18 and "up" 29.
+    // But without knowing which direction that is, I'll need to go out in all 4 corners (I can use the same corner technique from part 1).
+    //    |   |   |   |   |
+    // ---a---b---c---d---e---
+    //    |   |   |   |   |
+    // ---f---g---h---i---j---
+    //    |   |   |   |   |
+    // ---k---l---1*--n---o---
+    //    |   |   |   |   |
+    // ---p---q---r---s---t---
+    //    |   |   |   |   |
+    // ---u---v---w---x---y---
+    // 1: h, l, r, n
+    // h: c, g, i, 1 (ignore 1)
+    // l: g, k, q, 1 (ignore 1)
+    // r: q, w, s, 1 (ignore 1)
+    // n: i, o, s, 1 (ignore 1)
+    // h -> l: g
+    // h -> r: none (opposite directions)
+    // h -> n: i
+    // l -> r: q
+    // l -> n: none (opposite directions)
+    // r -> n: s
+    // Pick the 4 corners and keep doing that
+    // Will need to know which letters that particular letter came from so as not to go back
+    // I think we can just keep all the visited letters in an array?
+    // This will expand by 4n each time, should be manageable --- no it won't
+    // Go in corners for Math.min(direction1, direction2) (defined by x1-x2, y1-y2)
+    // Then what? I need to go the rest of the direction, but it's 11 spaces away and I don't know which way to go
+    // I will know whether two nodes are on opposite sides of the parent
+    // So I can always travel in a consistent direction, and I'll only need to try a max of 4 times until I find the node
+    // But then I need to do that 2 more times?
+    // What does this get me?
+    // I still don't know the distance from these nodes to the wall or corners
+    // Ah, but it does get me orientation
+    // If I name each of the "searchers" 1, 2, 3, 4, and 3 finds the node, then I know that 3 went up and left
+    // So if I know that g (for instance) is diagonal to 1* in the "up-left" direction and that it was found by using h and l,
+    // then I know that h is left or up, and the opposite is true for l.
+    // I could use the node that I find the second node with for reference?
+    // For instance, if node 2* is surrounded by aa, ab, ac, ad, and as I'm traveling from 1->2, I hit aa and see that
+    // aa has a child that is 2* and I was traveling only in the "up" direction, then aa must be "down" from 2*
+    // I could keep track of the path that got me there and trace it backwards from 2* back to 1* and find which node
+    // it hits on the way back, then that must be the "up" node since I would have been traveling "down" at that point
+    // Wait, no, if I keep track of the path, then I couldn't follow the diagonal back to 1*, I'd have to follow "down", then "down-right" diagonals
+    // Still, I have the "down" for 2*
+    // And what does that get me?
+    // Well node 3* (56,35) is "down" from node 2*, so I'd only have to figure out "right" to get there
+    // I would only have two nodes that I'd have to follow since I can find the opposite of the down node.
+    // So I'd go "down" the correct number (24) and then have to look at the two "left/right" nodes and travel along them
+    // until I find 3*. Then I would know its left node since I came from the right
+    // But I still wouldn't be able to know its up or down
+    // Let's see
+    // 1 -> 2 left 18, up 29, find 2* down (11 guesses away)
+    // 2 -> 3 right 27, down 24, find 3* left (only 3...)
+    // 3 -> 1 left 9, down 5, find 1* right (not far away at all, only 4 distance)
+    // 2 -> 1 right 18, down 29, find 1* up (11 guesses away)
+    // 3 -> 2 left 27, up 24, find 2* right (3 guesses away)
+    // 1 -> 3 right 9, up 5, find 3* left (4 guesses away)
+    // With both directions done for all possibles, we would know the orientation of each of the children around each node
+    // We can then establish a coordinate system because we can always know opposites
+    // We can start with the short ones, 2 -> 3 and 3 -> 1. If we go back and forth from each, we'll know the following:
+    // 3* left (twice, oof), 2* right, 1* right
+    // Even with the full set, what do we have?
+    // 1* right, 1*up (complete), 2*right, 2*down (complete), 3*left
+    // Interesting, 3* doesn't get true orientation
+    // Is that ok?
+    // Well, we can always travel along a known direction from one of the other nodes
+    // 1 -> 3 is significantly closer than 2 -> 3.
+    // If we want to hit 3 from below, and 3 is up/right from 1, then we can just go right 9 and then up 5
+    // Do we know what up is at that node?
+    // No, but we only need to go 4 in the two remaining directions until we hit 3*, then we have its down
+    // Ok again, what does that get us?
+    // We now know the cardinality of 3 random nodes and the nodes along the way
+    // We can assign each of these nodes (once we have cardinality) coordinates
+    // As we travel from 1 -> 3 (now that I'm thinking of it, I don't think we need to know 2's cardinality just yet)
+    // we can find the node opposite the one we can from (need to define the "find opposite" function soon)
+    // and set its coordinates to (x1*+1, y), then (x1*+2, y), etc.
+    // Ok, so now we've made a little snail trail of coordinates along a particular path
+    // We can redo the diagonals and assign them coordinates since we'll know the actual direction they are
+    // There's a remote chance that we find the target node during this process
+    // If we don't, we begin the next phase
 
-    // const middleWallNode = wallVals[distanceToWall-1]
-    //
-    // let middleFound = false
-    // let middleVal = ''
-    // let middleCandidates: string[] = []
-    // let currentNode = middleWallNode
-    // let searchNodes = [connections[currentNode]]
-    // let alreadySearched: {[key: string]: boolean} = {}
-    // let searchDistance = 0
-    // while (!middleFound) {
-    //     searchDistance++
-    //     for (const searchNode of searchNodes) {
-    //         for (const child of searchNode) {
-    //             if (alreadySearched[child]) {
-    //                 continue
-    //             }
-    //             if (connections[child].length === 2) {
-    //                 // It's a corner
-    //             } else if (connections[child].length === 3) {
-    //                 // It's a border
-    //             } else if (connections[child].length === 4) {
-    //                 // Check if searchDistance === distanceToWall
-    //                 if (searchDistance === distanceToWall) {
-    //                     middleFound = true
-    //                     middleVal = child
-    //                     break
-    //                 } else {
-    //                     middleCandidates.push(child)
-    //                 }
-    //             }
-    //             alreadySearched[child] = true;
-    //         }
+    // Phase...2? 3? Whatever
+    // We will be radiating outward from each of the known points
+    // We start with 1*, and for each of its nodes, we apply coordinates if we don't know them
+    // Start with the 8 surrounding. Check each of them for the target and then apply the coordinates
+    // Jump to node 2*, perform the same process
+    // Then 3*.
+    // From there, we go back to 1* and radiate the 16 around the 8 we just did
+    // Is that actually easier? I suppose we just append the nodes that aren't already searched (have coords) and are unique
+    // to the next set. Ok, not too bad.
+    // Apply coords to all of them. Then do the same for 2*, then 3*, etc.
+    // Keep repeating this until the target node is found
+    // When one radiation meets nodes in another's radiation ring, we can simply stop using those in the ring, as we've already covered them
+    // This solves the problem of orthogonal triangulation, but it might be worth it to see if there's a better solution.
+    // Feels good to have come up with something, even if it's bad.
+
+    // Does this have anything to do with the first part? I feel like it almost doesn't, which seems out of place.
+
+    // I could start with the radiation to find the target node (and the starter node that is closest)
+    // Then establish cardinality, and then radiate from that starter node until I find the target node again
+    // That seems way better
+
+    // Do corners/walls help me? That was critical in part 1. They cut down on the ring size eventually, but that's it.
+    // It's possible I find all 4 walls/corners during the radiation. Is that significant?
+
+    // Whatever, let's start
+
+    // Cheating a little bit, I found the radiation distance from each of the nodes
+    // Node 1: 15
+    // Node 2: 9
+    // Node 3: 17
+    // So it'll be best to do the final search from node 2
+    // Also, the radiation search is really fast, so that's neat
+
+
+    // Find the 3 starter nodes
+    connections["1"].coords = {x: 47, y: 30}
+    connections["2"].coords = {x: 29, y: 59}
+    connections["3"].coords = {x: 56, y: 35}
+    // connections["1"].coords = {x: 11, y: 20}
+    // connections["2"].coords = {x: 10, y: 22}
+    // connections["3"].coords = {x: 12, y: 20}
+
+    // const TARGET = "7"
+    const TARGET = "2026"
+
+    const CLOSEST_RADIATOR = "2" // Found via code below, change as needed
+    // Could make this find it on each run, but I don't need to here
+
+    // let radiator = 1
+    // const radiationRings: {[key: number]: string[]} = {
+    //     1: ["1"],
+    //     2: ["2"],
+    //     3: ["3"]
+    // }
+    // let targetFound = false
+    // let radiationDistance = 1
+    // let alreadyHit: string[] = []
+    // while (!targetFound) {
+    //     const nodesHit = radiate(connections, radiationRings[radiator], alreadyHit)
+    //     if (nodesHit.includes(TARGET)) {
+    //         targetFound = true
+    //     } else {
+    //         alreadyHit = [...radiationRings[radiator]]
+    //         radiationRings[radiator] = nodesHit
+    //         radiationDistance++
     //     }
-    //     searchNodes = middleCandidates.map((mc) => connections[mc])
-    //     middleCandidates = []
     // }
 
-    let previousValue = cornerValue
-    let previousValues: string[] = []
-    let searchNodeConnections = connections[cornerValue]
-    let distanceTravelled = 1
-    while (answer === '') {
-        let con1: string[] = []
-        let con2: string[] = []
-        for (const child of searchNodeConnections) {
-            if (!previousValues.includes(child)) {
-                if (con1.length === 0) {
-                    con1 = connections[child];
-                    previousValues.push(child);
-                } else {
-                    con2 = connections[child];
-                    previousValues.push(child);
+    // Now it's time to do the diagonal->orthogonal search
+    // Based on the plan, we are going get cardinality on 2*
+    // So we'll go from 1->2, then 3->2
+    // We can use the radiate function and just use the diagonals
+    let targetNode = "2"
+
+    let travelSet = diagonalSearch(targetNode, "1", connections, 18)
+
+    // We now know that the foundFrom is the "down" node for this one
+    const targetCoords =  connections[targetNode].coords
+    connections[travelSet.foundFrom].coords = {x: targetCoords.x, y: targetCoords.y - 1}
+    const downKey = travelSet.foundFrom
+
+    // Now for 3->2
+    travelSet = diagonalSearch(targetNode, "3", connections, 24)
+    const rightKey = travelSet.foundFrom
+    // This gives us the "right" node
+    connections[rightKey].coords = {x: targetCoords.x + 1, y: targetCoords.y}
+
+    // Now I have down and right, I need to know which is up and left.
+    const targetDiags = radiate(connections, ["2"], [], "-1")
+    const downDiags = radiate(connections, [downKey], [], "-1")
+    const rightDiags = radiate(connections, [rightKey], [], "-1")
+    console.log('here')
+
+    const leftKey = targetDiags.orthagonals.find((k) => downDiags.diagonals.includes(k))
+    if (leftKey) {
+        connections[leftKey].coords = {x: targetCoords.x -1, y: targetCoords.y}
+    }
+    const upKey = targetDiags.orthagonals.find((k) => rightDiags.diagonals.includes(k));
+    if (upKey) {
+        connections[upKey].coords = {x: targetCoords.x, y: targetCoords.y + 1}
+    }
+
+    // CARDINALITY ESTABLISHED!
+    // Now to radiate and keep adding coordinates
+    const finalRadiation = radiate(connections, ["2"], [], TARGET)
+
+    // const distanceToWall = Math.floor(lengthCount/2)
+    //
+    // // const middleWallNode = wallVals[distanceToWall-1]
+    // //
+    // // let middleFound = false
+    // // let middleVal = ''
+    // // let middleCandidates: string[] = []
+    // // let currentNode = middleWallNode
+    // // let searchNodes = [connections[currentNode]]
+    // // let alreadySearched: {[key: string]: boolean} = {}
+    // // let searchDistance = 0
+    // // while (!middleFound) {
+    // //     searchDistance++
+    // //     for (const searchNode of searchNodes) {
+    // //         for (const child of searchNode) {
+    // //             if (alreadySearched[child]) {
+    // //                 continue
+    // //             }
+    // //             if (connections[child].length === 2) {
+    // //                 // It's a corner
+    // //             } else if (connections[child].length === 3) {
+    // //                 // It's a border
+    // //             } else if (connections[child].length === 4) {
+    // //                 // Check if searchDistance === distanceToWall
+    // //                 if (searchDistance === distanceToWall) {
+    // //                     middleFound = true
+    // //                     middleVal = child
+    // //                     break
+    // //                 } else {
+    // //                     middleCandidates.push(child)
+    // //                 }
+    // //             }
+    // //             alreadySearched[child] = true;
+    // //         }
+    // //     }
+    // //     searchNodes = middleCandidates.map((mc) => connections[mc])
+    // //     middleCandidates = []
+    // // }
+    //
+    // let previousValue = cornerValue
+    // let previousValues: string[] = []
+    // let searchNodeConnections = connections[cornerValue]
+    // let distanceTravelled = 1
+    // while (answer === '') {
+    //     let con1: string[] = []
+    //     let con2: string[] = []
+    //     for (const child of searchNodeConnections) {
+    //         if (!previousValues.includes(child)) {
+    //             if (con1.length === 0) {
+    //                 con1 = connections[child];
+    //                 previousValues.push(child);
+    //             } else {
+    //                 con2 = connections[child];
+    //                 previousValues.push(child);
+    //             }
+    //         }
+    //     }
+    //
+    //     const common = con1.find((c) => con2.includes(c) && c !== previousValue);
+    //     if (!common) {
+    //         console.log('wtf')
+    //         return -1
+    //     }
+    //     if (distanceTravelled === distanceToWall) {
+    //         answer = common
+    //         break
+    //     }
+    //
+    //     previousValue = common
+    //     searchNodeConnections = connections[common];
+    //     distanceTravelled++
+    // }
+}
+
+const diagonalSearch = (targetNode: string, startingNode: string, connections: ConnectionSet, diagonalDistance: number) => {
+    let travelSet: {orthagonals: string[], diagonals: string[], foundFrom: string} = {orthagonals: [], diagonals: [], foundFrom: ''}
+    let startingKeys = [startingNode]
+    let alreadyDone: string[] = []
+    let diagonalDistanceTraveled = 0
+    let orthogonalDistanceTraveled = 0
+    let found = false
+    while (!found) {
+        found = !!travelSet.foundFrom
+        if (found) {
+            break
+        }
+        travelSet = radiate(connections, startingKeys, alreadyDone, targetNode);
+        alreadyDone = [...startingKeys]
+
+        if (diagonalDistanceTraveled <= diagonalDistance+1) {
+            startingKeys = travelSet.diagonals;
+            diagonalDistanceTraveled++;
+        } else {
+            startingKeys = travelSet.orthagonals;
+            orthogonalDistanceTraveled++;
+        }
+    }
+    return travelSet
+}
+
+const radiate = (connections: ConnectionSet, startingKeys: string[], alreadyDone: string[], lookingFor: string) => {
+    const orthagonals: string[] = []
+    const diagonalCandidates: string[][] = []
+    let diagonals: string[] = []
+    for (const startingKey of startingKeys) {
+        const keyOrthos = connections[startingKey].children
+        for (const keyOrtho of keyOrthos) {
+
+            if (connections[keyOrtho].coords.x === -1 && connections[startingKey].coords.x !== -1) {
+                // We can add the coordinates, we just need to know what direction we are going
+            }
+
+            if (keyOrtho === lookingFor) {
+                return {orthagonals: [], diagonals: [], foundFrom: startingKey};
+            }
+            if (!startingKeys.includes(keyOrtho) && !alreadyDone.includes(keyOrtho) && !orthagonals.includes(keyOrtho)) {
+                orthagonals.push(keyOrtho);
+            }
+        }
+
+        // Need to change how we're finding diagonals
+        // For each orthogonal, get its children
+        // Compare the list of children to each other, find the common values
+
+
+        for (let i = 0; i < orthagonals.length; i++) {
+            const orth = orthagonals[i];
+            if (!diagonalCandidates[i]) {
+                diagonalCandidates[i] = []
+            }
+            const children = connections[orth].children;
+            for (const child of children) {
+                if (!startingKeys.includes(child) && !alreadyDone.includes(child) && !diagonalCandidates[i].includes(child)) {
+                    diagonalCandidates[i].push(child);
                 }
             }
         }
 
-        const common = con1.find((c) => con2.includes(c) && c !== previousValue);
-        if (!common) {
-            console.log('wtf')
-            return -1
-        }
-        if (distanceTravelled === distanceToWall) {
-            answer = common
-            break
+
+        for (let i = 0; i < diagonalCandidates.length; i++){
+            const dc = diagonalCandidates[i];
+            for (let i1 = 0; i1 < diagonalCandidates.length; i1++){
+                const innerDC = diagonalCandidates[i1];
+                if (i1 === i) {
+                    continue
+                }
+                for (const outerCandidate of dc) {
+                    if (innerDC.includes(outerCandidate) && !diagonals.includes(outerCandidate)){
+                        diagonals.push(outerCandidate)
+                    }
+                }
+            }
         }
 
-        previousValue = common
-        searchNodeConnections = connections[common];
-        distanceTravelled++
+        // const flat = ([] as string[]).concat(...diagonalCandidates)
+        // const diagonalCount: { [key: string]: number } = {}
+        // for (const f of flat) {
+        //     if (!diagonalCount[f]) {
+        //         diagonalCount[f] = 1
+        //     } else {
+        //         diagonalCount[f]++
+        //     }
+        // }
+        //
+        // for (const [key, count] of Object.entries(diagonalCount)) {
+        //     if (count >= 2 && !diagonals.includes(key)) {
+        //         diagonals.push(key)
+        //     }
+        // }
     }
+    return {orthagonals, diagonals, foundFrom: ''}
 }
 
-readFile('test2.txt')
+readFile('input.txt')
 main()
 if (answer === '19') {
     answer = ''

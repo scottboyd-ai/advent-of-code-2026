@@ -2,7 +2,7 @@ import * as fs from 'fs'
 
 let data: string
 let lines: string[]
-let answer: string = ''
+// let answer: string = ''
 
 const readFile = (fileName: string) => {
     data = fs.readFileSync(fileName, 'utf-8')
@@ -342,7 +342,7 @@ const main = () => {
     // const TARGET = "7"
     const TARGET = "2026"
 
-    const CLOSEST_RADIATOR = "2" // Found via code below, change as needed
+    // const CLOSEST_RADIATOR = "2" // Found via code below, change as needed
     // Could make this find it on each run, but I don't need to here
 
     // let radiator = 1
@@ -388,20 +388,43 @@ const main = () => {
     const targetDiags = radiate(connections, ["2"], [], "-1")
     const downDiags = radiate(connections, [downKey], [], "-1")
     const rightDiags = radiate(connections, [rightKey], [], "-1")
-    console.log('here')
 
-    const leftKey = targetDiags.orthagonals.find((k) => downDiags.diagonals.includes(k))
-    if (leftKey) {
-        connections[leftKey].coords = {x: targetCoords.x -1, y: targetCoords.y}
-    }
-    const upKey = targetDiags.orthagonals.find((k) => rightDiags.diagonals.includes(k));
-    if (upKey) {
-        connections[upKey].coords = {x: targetCoords.x, y: targetCoords.y + 1}
-    }
+    const leftKey = findMatchingNode(targetDiags.orthagonals, downDiags.diagonals, "2")
+    connections[leftKey].coords = {x: targetCoords.x -1, y: targetCoords.y}
+    // const leftDiags = radiate(connections, [leftKey], [], "-1")
+
+    const upKey = findMatchingNode(targetDiags.orthagonals, rightDiags.diagonals, "2")
+    connections[upKey].coords = {x: targetCoords.x, y: targetCoords.y + 1}
+    // const upDiags = radiate(connections, [upKey], [], "-1")
+
+    const upRight = findMatchingNode(connections[rightKey].children, connections[upKey].children, "2")
+    connections[upRight].coords = {x: targetCoords.x+1, y: targetCoords.y+1}
+
+    const upLeft = findMatchingNode(connections[leftKey].children, connections[upKey].children, "2")
+    connections[upLeft].coords = {x: targetCoords.x-1, y: targetCoords.y+1}
+
+    const downLeft = findMatchingNode(connections[leftKey].children, connections[downKey].children, "2")
+    connections[downLeft].coords = {x: targetCoords.x-1, y: targetCoords.y-1}
+
+    const downRight = findMatchingNode(connections[downKey].children, connections[rightKey].children, "2")
+    connections[downRight].coords = {x: targetCoords.x+1, y: targetCoords.y-1}
 
     // CARDINALITY ESTABLISHED!
     // Now to radiate and keep adding coordinates
-    const finalRadiation = radiate(connections, ["2"], [], TARGET)
+    let targetFound = false
+    let startingKeys = [...targetDiags.diagonals, ...targetDiags.orthagonals]
+    let alreadyDone = ["2"]
+    while (!targetFound) {
+        const finalRadiation = radiate(connections, startingKeys, alreadyDone, TARGET, true);
+        if (alreadyDone.includes(TARGET)) {
+            targetFound = true
+        } else {
+            alreadyDone = [...alreadyDone, ...finalRadiation.orthagonals, ...finalRadiation.diagonals]
+            startingKeys = [...finalRadiation.orthagonals, ...finalRadiation.diagonals]
+        }
+    }
+
+    console.log(connections[TARGET].coords)
 
     // const distanceToWall = Math.floor(lengthCount/2)
     //
@@ -503,24 +526,183 @@ const diagonalSearch = (targetNode: string, startingNode: string, connections: C
     return travelSet
 }
 
-const radiate = (connections: ConnectionSet, startingKeys: string[], alreadyDone: string[], lookingFor: string) => {
+const findMatchingNode = (node1Set: string[], node2Set: string[], known: string) => {
+    return node1Set.find((k) => node2Set.includes(k) && k !== known)
+}
+
+const findMissingDirections = (connections: ConnectionSet, startingKeyCoords: Coordinates, orthogonals: string[] ) => {
+    let hasUp = false
+    let hasRight = false
+    let hasDown = false
+    let hasLeft = false
+    let missingKeys: string[] = []
+    orthogonals.forEach((ko) => {
+        const koConnections = connections[ko]
+        if (koConnections.coords.x !== -1) {
+            if (koConnections.coords.x === startingKeyCoords.x && koConnections.coords.y === startingKeyCoords.y + 1) {
+                hasUp = true
+            } else if (koConnections.coords.x === startingKeyCoords.x - 1 && koConnections.coords.y === startingKeyCoords.y) {
+                hasLeft = true
+            } else if (koConnections.coords.x === startingKeyCoords.x && koConnections.coords.y === startingKeyCoords.y - 1) {
+                hasDown = true
+            } else if (koConnections.coords.x === startingKeyCoords.x + 1 && koConnections.coords.y === startingKeyCoords.y) {
+                hasRight = true
+            }
+        } else {
+            missingKeys.push(ko)
+        }
+    })
+
+    return {hasUp, hasDown, hasLeft, hasRight, missingKeys}
+}
+
+const radiate = (connections: ConnectionSet, startingKeys: string[], alreadyDone: string[], lookingFor: string, addCoords = false) => {
     const orthagonals: string[] = []
     const diagonalCandidates: string[][] = []
     let diagonals: string[] = []
     for (const startingKey of startingKeys) {
         const keyOrthos = connections[startingKey].children
+        let childrenWithoutCoords = 0
         for (const keyOrtho of keyOrthos) {
-
-            if (connections[keyOrtho].coords.x === -1 && connections[startingKey].coords.x !== -1) {
-                // We can add the coordinates, we just need to know what direction we are going
-            }
-
-            if (keyOrtho === lookingFor) {
+            if (keyOrtho === lookingFor && !addCoords) {
                 return {orthagonals: [], diagonals: [], foundFrom: startingKey};
             }
             if (!startingKeys.includes(keyOrtho) && !alreadyDone.includes(keyOrtho) && !orthagonals.includes(keyOrtho)) {
                 orthagonals.push(keyOrtho);
             }
+            if (addCoords) {
+                // Take a look at the keyOrtho's children
+                // For each one, look at its coordinates
+                // If both coordinates are known (they should be)
+                // We know the relationship to each other
+                // Recursion? Maybe
+                // Get the diagonals for either
+                // Find the match between keyOrtho's chilren and its neighbor's diagonal
+                // If the relationship is keyOrtho -- comparison (L - R), then match is up
+                // If relationship is (up-down), this isn't going to work
+                // No way to know if it's top or bottom or left or right
+                // Could look at keyOrtho children to see if there is a child whose coords are already set and go on that?
+                // What about times when overlap happens?
+                // Corners would need to do this twice
+                // Maybe we just don't do corners?
+                // If 2 of the keyOrtho's children don't have coords, skip it
+                // The 4 walls should be able to cover everything
+
+                // In fact, at the start, the ring should only have members who either have 2 children without coords
+                // or just one. If it's just one, we can determine which direction is missing and that child is that direction
+
+                // No, this will stop working after the first layer. The nodes adjacent to the corners will not get coords
+                // which means that the next layer, the ones on the orthogonal wall will have 2 missing
+
+                if (connections[keyOrtho].coords.x === -1) {
+                    childrenWithoutCoords++
+                }
+            }
+        }
+
+        if (childrenWithoutCoords === 1) {
+
+            const {hasUp, hasLeft, hasDown, hasRight, missingKeys} = findMissingDirections(connections, connections[startingKey].coords, keyOrthos)
+
+            if (hasUp && hasLeft && hasDown) {
+                connections[missingKeys[0]].coords = {x: connections[startingKey].coords.x + 1, y: connections[startingKey].coords.y}
+            } else if (hasUp && hasLeft && hasRight) {
+                connections[missingKeys[0]].coords = {x: connections[startingKey].coords.x, y: connections[startingKey].coords.y - 1}
+            } else if (hasUp && hasRight && hasDown) {
+                connections[missingKeys[0]].coords = {x: connections[startingKey].coords.x - 1, y: connections[startingKey].coords.y}
+            } else if (hasLeft && hasDown && hasRight) {
+                connections[missingKeys[0]].coords = {x: connections[startingKey].coords.x, y: connections[startingKey].coords.y + 1}
+            }
+        } else if (childrenWithoutCoords === 2) {
+            // This is a corner, so we need to do the following
+            // Find a child of the node with coords
+            // Find the relationship to it (i.e. this node is to its left)
+            // This node will necessarily have only one or zero child(ren) missing coords
+            // We also need to know which of the coords are missing
+            // If up and left are missing
+            // Then we get the node to the right of the node and get its "up" child
+            // We look at that child node's children
+            // It will have a match with the main node's children
+            // That is that node's "up" child
+            // Set its coordinates
+            // Do the same for left:
+            // Get the down node's left child
+            // It's children will share one node with main
+            // That is the main node's left child
+            // Set the coordinates
+
+            const {hasUp, hasLeft, hasDown, hasRight, missingKeys} = findMissingDirections(connections, connections[startingKey].coords, keyOrthos)
+            const missingOne = missingKeys[0]
+            const missingTwo = missingKeys[1]
+            const startingKeyCoords = connections[startingKey].coords
+            if (hasRight && hasDown) {
+                // Find up
+                const rightReferenceNode = keyOrthos.find((ko) => connections[ko].coords.x === startingKeyCoords.x+1 && connections[ko].coords.y === startingKeyCoords.y)
+                const rightChildren = connections[rightReferenceNode].children
+                let rightMissingCoords = rightChildren.find((rc) => (connections[rc].coords.x === -1) || connections[rc].coords.x === connections[rightReferenceNode].coords.x && connections[rc].coords.y === connections[rightReferenceNode].coords.y+1)
+                let missingChildChildren = connections[rightMissingCoords].children;
+                const matchingRight = missingChildChildren.includes(missingOne) ? missingOne : missingTwo
+                // matchingRight is the up child
+                connections[matchingRight].coords = {x: startingKeyCoords.x, y: startingKeyCoords.y + 1}
+
+                //Find left
+                const downReferenceNode = keyOrthos.find((ko) => connections[ko].coords.x === startingKeyCoords.x && connections[ko].coords.y === startingKeyCoords.y-1)
+                const downChildren = connections[downReferenceNode].children
+                // Should only have one child without coords
+                let downMissingCoords = downChildren.find((dc) => (connections[dc].coords.x === -1) || connections[dc].coords.x === connections[downReferenceNode].coords.x-1 && connections[dc].coords.y === connections[downReferenceNode].coords.y)
+                missingChildChildren = connections[downMissingCoords].children;
+                const matchingDown = missingChildChildren.includes(missingOne) ? missingOne : missingTwo
+                connections[matchingDown].coords = {x: startingKeyCoords.x - 1, y: startingKeyCoords.y}
+            } else if (hasLeft && hasDown) {
+                // Find up
+                const leftReferenceNode = keyOrthos.find((ko) => connections[ko].coords.x === startingKeyCoords.x-1 && connections[ko].coords.y === startingKeyCoords.y)
+                const leftChildren = connections[leftReferenceNode].children
+                let leftMissingCoords = leftChildren.find((lc) => (connections[lc].coords.x === -1) || connections[lc].coords.x === connections[leftReferenceNode].coords.x && connections[lc].coords.y === connections[leftReferenceNode].coords.y + 1)
+                let missingChildChildren = connections[leftMissingCoords].children;
+                const matchingLeft = missingChildChildren.includes(missingOne) ? missingOne : missingTwo
+                connections[matchingLeft].coords = {x: startingKeyCoords.x, y: startingKeyCoords.y+1}
+
+                // Find right
+                const downReferenceNode = keyOrthos.find((ko) => connections[ko].coords.x === startingKeyCoords.x && connections[ko].coords.y === startingKeyCoords.y-1)
+                const downChildren = connections[downReferenceNode].children
+                let downMissingCoords = downChildren.find((dc) => (connections[dc].coords.x === -1) || connections[dc].coords.x === connections[downReferenceNode].coords.x + 1 && connections[dc].coords.y === connections[downReferenceNode].coords.y)
+                missingChildChildren = connections[downMissingCoords].children;
+                const matchingDown = missingChildChildren.includes(missingOne) ? missingOne : missingTwo
+                connections[matchingDown].coords = {x: startingKeyCoords.x + 1, y: startingKeyCoords.y}
+            } else if (hasUp && hasLeft) {
+                // Find right
+                const upReferenceNode = keyOrthos.find((ko) => connections[ko].coords.x === startingKeyCoords.x && connections[ko].coords.y === startingKeyCoords.y+1)
+                const upChildren = connections[upReferenceNode].children
+                let upMissingCoords = upChildren.find((uc) => (connections[uc].coords.x === -1) || connections[uc].coords.x === connections[upReferenceNode].coords.x + 1 && connections[uc].coords.y === connections[upReferenceNode].coords.y)
+                let missingChildChildren = connections[upMissingCoords].children;
+                const matchingUp = missingChildChildren.includes(missingOne) ? missingOne : missingTwo
+                connections[matchingUp].coords = {x: startingKeyCoords.x + 1, y: startingKeyCoords.y}
+
+                // Find down
+                const leftReferenceNode = keyOrthos.find((ko) => connections[ko].coords.x === startingKeyCoords.x-1 && connections[ko].coords.y === startingKeyCoords.y)
+                const leftChildren = connections[leftReferenceNode].children
+                let leftMissingCoords = leftChildren.find((lc) => (connections[lc].coords.x === -1) || connections[lc].coords.x === connections[leftReferenceNode].coords.x && connections[lc].coords.y === connections[leftReferenceNode].coords.y - 1)
+                missingChildChildren = connections[leftMissingCoords].children;
+                const matchingLeft = missingChildChildren.includes(missingOne) ? missingOne : missingTwo
+                connections[matchingLeft].coords = {x: startingKeyCoords.x, y: startingKeyCoords.y-1}
+            } else if (hasUp && hasRight) {
+                // Find left
+                const upReferenceNode = keyOrthos.find((ko) => connections[ko].coords.x === startingKeyCoords.x && connections[ko].coords.y === startingKeyCoords.y+1)
+                const upChildren = connections[upReferenceNode].children
+                const upMissingCoords = upChildren.find((uc) => (connections[uc].coords.x === -1) || connections[uc].coords.x === connections[upReferenceNode].coords.x - 1 && connections[uc].coords.y === connections[upReferenceNode].coords.y)
+                let missingChildChildren = connections[upMissingCoords].children
+                const matchingUp = missingChildChildren.includes(missingOne) ? missingOne : missingTwo
+                connections[matchingUp].coords = {x: startingKeyCoords.x - 1, y: startingKeyCoords.y}
+
+                // Find down
+                const rightReferenceNode = keyOrthos.find((ko) => connections[ko].coords.x === startingKeyCoords.x+1 && connections[ko].coords.y === startingKeyCoords.y)
+                const rightChildren = connections[rightReferenceNode].children
+                const rightMissingCoords = rightChildren.find((rc) => (connections[rc].coords.x === -1) || connections[rc].coords.x === connections[rightReferenceNode].coords.x && connections[rc].coords.y === connections[rightReferenceNode].coords.y - 1)
+                missingChildChildren = connections[rightMissingCoords].children
+                const matchingRight = missingChildChildren.includes(missingOne) ? missingOne : missingTwo
+                connections[matchingRight].coords = {x: startingKeyCoords.x, y: startingKeyCoords.y - 1}
+            }
+
         }
 
         // Need to change how we're finding diagonals
@@ -573,19 +755,22 @@ const radiate = (connections: ConnectionSet, startingKeys: string[], alreadyDone
         //     }
         // }
     }
+
     return {orthagonals, diagonals, foundFrom: ''}
 }
-
+const now = Date.now()
 readFile('input.txt')
 main()
-if (answer === '19') {
-    answer = ''
-    // Move on to input
-
-    const now = Date.now()
-
-    readFile('input.txt')
-    main()
-    console.log(answer)
-    console.log('Time: ', Date.now() - now)
-}
+console.log('Time: ', Date.now() - now)
+//
+// if (answer === '19') {
+//     answer = ''
+//     // Move on to input
+//
+//     const now = Date.now()
+//
+//     readFile('input.txt')
+//     main()
+//     console.log(answer)
+//     console.log('Time: ', Date.now() - now)
+// }

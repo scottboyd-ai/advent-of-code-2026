@@ -24,3 +24,12 @@ for (let i = 0; i < count - 1; i++) {
 }
 
 console.log(password.substring(passStart - 1, passStart + passLength - 1))
+
+// So with 100000000000000 added to the passStart value, we can't just do this or it would crash
+// So we need to find a pattern
+// With the seed of abcde, the pattern "ab" doesn't appear again for a while, but it does eventually appear
+// password.split('ab')[1].length = 353
+// password.split('abc')[1].length = 352
+// password.split('abcd')[1].length = 407 (abcd does not ever appear in a text this long)
+// Same with abcde, of course
+//

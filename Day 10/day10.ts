@@ -53,6 +53,7 @@ class PriorityQueue {
         this.indexes = new Map<string, number>()
         // this.comparator = (a: Node, b: Node) => a.priority > b.priority
         // In case it's backwards
+        // It was
         this.comparator = (a: Node, b: Node) => a.priority < b.priority
     }
 
@@ -300,6 +301,8 @@ const aStar = (region: string) => {
 
 }
 
+const now = Date.now()
+
 
 let mapSum = 1
 for (const region of regions) {
@@ -307,3 +310,4 @@ for (const region of regions) {
 }
 
 console.log(mapSum)
+console.log(Date.now() - now)

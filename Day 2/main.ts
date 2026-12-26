@@ -3,7 +3,7 @@ import * as fs from 'fs'
 const input = fs.readFileSync('./input.txt', 'utf8')
 const commands = input.split('')
 
-const letterCount = {
+const letterCount: {[key: string]: number} = {
     'r': 0,
     'o': 0,
     'y': 0,

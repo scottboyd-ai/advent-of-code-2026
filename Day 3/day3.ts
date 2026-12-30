@@ -83,9 +83,11 @@ for (let test = 0; test < tests.length; test++) {
     }
 }
 if (testsPass) {
+    const now = Date.now()
     const input = fs.readFileSync('./input.txt', 'utf8')
     const squareCount = countSquares(input)
     console.log(`Square Count: ${squareCount}`)
+    console.log(`time: ${Date.now() - now}`)
 }
 
 

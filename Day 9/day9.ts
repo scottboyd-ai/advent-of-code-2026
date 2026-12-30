@@ -24,16 +24,6 @@ const BLCOST = 11
 const BOTTOMRIGHT = 'J'
 const BRCOST = 13
 
-
-// type WhatCellCanBe = {
-//     vert: boolean
-//     hori: boolean
-//     tl: boolean
-//     tr: boolean
-//     bl: boolean
-//     br: boolean
-// }
-
 type CellFlowDirections = {
     right: boolean
     left: boolean
@@ -113,75 +103,6 @@ const calculateCost = (cell: string, row: number, column: number): number => {
 
 }
 
-// const instantiateCellPossibilities = (cellValue: string) => {
-//     return {
-//         vert: true,
-//         hori: true,
-//         tl: true,
-//         tr: true,
-//         bl: true,
-//         br: true
-//     }
-// }
-
-/*
-* Ok, this is starting to get a little out of hand. There's so many rules
-* Just because a cell can only be one thing doesn't mean it must be that thing
-* There is a difference between can be and must be
-* Not sure I really care about the can-be's
-* Don't forget about #
-*
-*
-* TR Corner
-* Can only be F
-* UNLESS
-* Cell to right is F or #, then it can't be anything
-* Cell below is F or #, then it can't be anything
-* MUST BE
-* F, When cell to right and cell below are empty
-* F, When cell to right is hori and cell below are L or vert
-*
-* Top Wall
-* Can be hori, F, 7
-* UNLESS
-* Cell to left is F, then it can only be hori or 7
-* Cell to right is F, then it can only be 7
-* Cell below is vert, L, or J, then it can only be F or 7
-* Cell to left is #, then only F
-* Cell to right is #, then only 7
-* MUST BE
-* Hori when cell to left is F, cell to right is 7 (shouldn't ever have vert, L, or J below)
-* 7 when cell below is vert, cell to left is F or hori
-* F when cell below is vert, cell to right is 7 or hori
-*
-* TR Corner
-* Can only be 7
-* UNLESS
-* Cell to left is 7, then it can't be anything
-* MUST BE
-* 7, When cell to left and cell below are empty
-* 7, when cell to left is F or hori, and cell below is vert or J
-*
-* Left Wall
-* Can be vert, F, L
-* UNLESS
-* Cell above is L, then it can only be F or L
-* Cell above is #, then it can only be F
-* Cell below is #, then only L
-* MUST BE
-* Vert if cell above and below are vert
-* F if cell above is # or L and cell below is vert or L
-* L if cell above is vert or F and cell below is # or F
-* */
-
-/*
-* * What if we thought about what directions the energy could flow?
-* Top left, it can't go up or left, so it must go right and down, therefore F (assuming it can)
-* For each cell, determine which ways it can go
-* When the cell only has two ways it can go, it must go those two ways
-* No it doesn't
-* */
-
 const mustFlowLeft = [TOPLEFT, BOTTOMLEFT, HORI]
 const canFlowLeft = [...mustFlowLeft, DAMAGED]
 
@@ -194,7 +115,6 @@ const canFlowUp = [...mustFlowUp, DAMAGED]
 const mustFlowDown = [BOTTOMLEFT, BOTTOMRIGHT, VERT]
 const canFlowDown = [...mustFlowDown, DAMAGED]
 
-// Set sum to opening state
 for (let i = 0; i < cells.length; i++){
     const row = cells[i];
     for (let i1 = 0; i1 < row.length; i1++){
